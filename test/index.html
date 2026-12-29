@@ -650,9 +650,10 @@ function build(){
   const go=(n,L)=>L.map((f,i)=>({...f,next:n,seed:f.seed+i*.05}));
   const near=n=>go(n,[{p:[0,0,0],s:1.02,yaw:0,seed:.45,big:1},...loose([[-1.75,.35,-1.6,.42],[1.8,.1,-1.8,.45]]),...ring(9,6.5,-.3,1.1,.5,.85)]);
   PL.dvf={...base,zs:3,zy:-1.35,emb:200,fires:near('dvf')};
-  PL.dvs={...base,space:1,zs:1,zy:-999,emb:0,fires:near('dvs'),gal:PL.galaxy.gal}}
+  PL.dvs={...base,space:1,zs:1,zy:-999,emb:0,fires:near('dvs'),gal:PL.galaxy.gal};
+  for(const k of['dvf','dvs'])for(const o of['yt','bk'])PL[k+o]={...PL[k],pm:[-.3,.8],pitch:.1,fires:[{p:[0,1.95,0],s:1.3,yaw:0,seed:.4,obj:o==='yt'?'dj':'bk',go:o},...near(k).slice(1)]}}
 }
-build();mark();
+build();
 let W=1,H=1,scale=.62;
 const fit=()=>{const a=W/H;return Math.max(.98*FOV/a,1.62*FOV)};
 const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
@@ -683,12 +684,15 @@ function ui(){
  $('hint').textContent=first&&!st.touched?'גררו כדי להסתובב סביב האש, וקרבו בשתי אצבעות':''}
 function arrive(key,o){st.mode='place';st.place=key;const q=PL[key];Object.assign(st,{tg:[...q.tg],yaw:0,pitch:q.pitch,zoom:1,vy:0,vp:0},o);anim=null;ui()}
 function toHall(o){st.mode='hall';Object.assign(st,{p:[0,.35,2.3],hy:0,hp:0,vy:0,vp:0},o);anim=null;ui()}
-const speak=f=>{if(f.go){const g=GO[f.go];cap(g.t,0,'',g);return}if(f.d!=null&&!f.ds){f.ds=1;cap(f.q=DV[f.d],0,'געו באש כדי להיכנס לתוכה');return}const k=f.body?(f.kind?'sun':'moon'):st.place;if(f.body){seen.add(k);cap(nextOf(k),0,'געו שוב, ויעלה עוד דיבור')}else cap(f.q=f.q||nextOf(k),0,'געו באש כדי להיכנס לתוכה')};
-function look(f){st.mode='look';st.fire=f;st.ly=0;st.lp=.06;st.lz=f.body?.86:f.lz||1.05;st.lp=f.go?.2:.06;st.vy=st.vp=0;move(1500);ui();speak(f)}
+const speak=f=>{if(f.d!=null&&!f.ds){f.ds=1;cap(f.q=DV[f.d],0,'געו באש כדי להיכנס לתוכה');return}const k=f.body?(f.kind?'sun':'moon'):st.place;if(f.body){seen.add(k);cap(nextOf(k),0,'געו שוב, ויעלה עוד דיבור')}else cap(f.q=f.q||nextOf(k),0,'געו באש כדי להיכנס לתוכה')};
+function look(f){st.mode='look';st.fire=f;st.ly=0;st.lp=.06;st.lz=f.body?.86:f.lz||1.05;st.vy=st.vp=0;move(1500);ui();speak(f)}
 function unlook(){const f=st.fire;st.mode='place';cap();if(f)f.q=null;if(st.place==='galaxy'&&seen.has('sun')&&seen.has('moon')){seen.clear();setTimeout(()=>st.mode==='place'&&st.place==='galaxy'&&!busy&&cap(DV[DK.tikun[0]],11000),900)}st.vy=st.vp=0;move(1300);ui()}
 // כניסה לתוך אש קטנה: חלל של דיבור, ובתוכו עוד אש
 const dive=f=>into_({...f,next:st.place==='galaxy'||st.place==='israel'?'dvs':'dvf'});
-const save=()=>({mode:st.mode==='look'?'place':st.mode,place:st.place,o:st.mode==='hall'?{p:[...st.p],hy:st.hy,hp:st.hp}:{tg:[...st.tg||[]],yaw:st.yaw,pitch:st.pitch,zoom:st.zoom}});
+const SEQ=['','il','','yt','','','bk','','',''];let dn=0;
+// מגיעים לתוך אש: מציגים את מה שיש בה
+const dvShow=()=>{const g=GO[st.place.slice(3)],side=PL[st.place].fires[1];if(g){cap(g.t,0,'',g);return}const il=st.dk!=='israel'&&dn>2&&dn%3===0;side.obj=il?'il':'';side.next=il?'israel':st.place;dvText(nextOf(st.dk))};
+const save=()=>({dk:st.dk,mode:st.mode==='look'?'place':st.mode,place:st.place,o:st.mode==='hall'?{p:[...st.p],hy:st.hy,hp:st.hp}:{tg:[...st.tg||[]],yaw:st.yaw,pitch:st.pitch,zoom:st.zoom}});
 const shown=()=>{busy=false;st.flash=0;$('foot').classList.remove('off')};
 let glide=null;
 const reveal=()=>{const q=PL[st.place];if(st.place!=='kotel'||calm)return;let on=true;glide=()=>on=false;tween(8200,k=>{if(on&&st.mode==='place')st.tg[1]=mix(q.tg[1],22,k<.5?ease(clamp((k-.12)/.36,0,1)):1-ease(clamp((k-.56)/.44,0,1)))},()=>glide=null)};
@@ -809,7 +813,7 @@ let sayEnd=null,capT=0;const seen=new Set();
 const say=(key,sv,go)=>{const L=SAY[key],b=$('say'),w={n:0};if(!L)return go();
  $('say').firstElementChild.replaceChildren(...spans(L,w));b.className='on';void b.offsetWidth;b.className='on lit';tween(900,k=>st.say=k);st.flash=1;arrive(key);st.zoom*=1.25;st.peek=0;$('back').classList.remove('off');let on=true;tween(2600,k=>{if(on)st.peek=ease(clamp((k-.2)/.8,0,1))});
  const T=setTimeout(()=>sayEnd&&sayEnd(),w.n*170+3300);
- sayEnd=undo=>{clearTimeout(T);sayEnd=null;b.className='on lit out';if(undo){on=false;const p0=st.peek;tween(420,k=>st.peek=p0*(1-k))}setTimeout(()=>{b.className='out';tween(1900,k=>st.say=1-ease(k));if(undo){if(sv.mode==='place')arrive(sv.place,sv.o);else{st.mode='focus';st.fire=ROOT;st.yaw=0;st.pitch=.06;st.zoom=1;ui()}settle(true)}else go()},calm?150:520)}};
+ sayEnd=undo=>{clearTimeout(T);sayEnd=null;b.className='on lit out';if(undo){on=false;const p0=st.peek;tween(420,k=>st.peek=p0*(1-k))}setTimeout(()=>{b.className='out';tween(1900,k=>st.say=1-ease(k));if(undo){if(sv.mode==='place'){arrive(sv.place,sv.o);if(sv.place.startsWith('dv')){st.dk=sv.dk;dvShow()}}else{st.mode='focus';st.fire=ROOT;st.yaw=0;st.pitch=.06;st.zoom=1;ui()}settle(true)}else go()},calm?150:520)}};
 $('say').onclick=()=>sayEnd&&sayEnd();
 let tips=3;
 const GO={yt:{t:['עֲרוּץ גְּאוּלָּה וִישׁוּעָה','השירים ביוטיוב · גררו כדי לסובב'],b:'לחצו כדי להיכנס לערוץ',go:()=>document.querySelector('#links a[href*=youtube]').click()},bk:{t:['בְּרֶסְלֶב PRO','כל ספרי רבנו ותלמידיו, בחינם · גררו כדי לסובב'],b:'לחצו כדי להיכנס לספרים',go:()=>document.querySelector('#links a[href*=breslever-pro]').click()}};
@@ -822,11 +826,11 @@ const inDv=()=>(st.place||'').startsWith('dv')&&st.mode==='place';
 const settle=clear=>{if(clear)st.flash=0;const m=st.mode,z=m==='hall'?st.p[2]:st.zoom;tween(1700,k=>{const e=1-(1-k)**3;if(m==='hall')st.p[2]=mix(z+1,z,e);else st.zoom=z*mix(1.25,1,e);if(!clear)st.flash=1-e},shown)};
 // טסים לתוך אש, ובצד השני מתגלה המקום הבא
 async function into_(f){
- if(busy||f.altar||!f.next)return;busy=true;$('foot').classList.add('off');
+ if(busy||f.altar||!f.next)return;if(f.next.startsWith('dv')){let k=SEQ[dn++%SEQ.length];if(k==='il'){if(st.place==='israel'||(st.place.startsWith('dv')&&st.dk==='israel'))k='';else f={...f,next:'israel'}}if(k!=='il')f={...f,go2:k}}busy=true;$('foot').classList.add('off');
  try{await ready}catch(_){shown();$('hint').textContent='הטעינה נכשלה. סגרו ופתחו את העמוד שוב.';return}
  const a=cur,c=[f.p[0],f.p[1]+.1*f.s,f.p[2]],v=c.map((x,i)=>x-a.p[i]),L=Math.hypot(...v),y=Math.atan2(-v[0],-v[2]),t=Math.asin(v[1]/L);let dy=(y-a.y)%(2*Math.PI);if(dy>Math.PI)dy-=2*Math.PI;if(dy<-Math.PI)dy+=2*Math.PI;
  const sv=save();let k=0;anim=null;cap();$('dv').className='';st.fly=()=>{const e=k*k*(3-2*k),g=ease(Math.min(1,k*1.7));return{p:a.p.map((x,i)=>x+v[i]*e*.97),y:a.y+dy*g,t:mix(a.t,t,g)}};
- tween(2000,q=>{k=q;st.flash=clamp((q-.62)/.38,0,1)**1.4},()=>{st.fly=null;if(f.next.startsWith('dv')){if(st.place!==f.next){st.dk=st.place;st.path.push(sv)}arrive(f.next);dvText(nextOf(st.dk));settle();return}if(f.next==='hall'){st.path=st.path.slice(0,1);toHall()}else{say(f.next,sv,()=>{st.path.push(sv);arrive(f.next);reveal();settle(true)});return}settle()})}
+ tween(2000,q=>{k=q;st.flash=clamp((q-.62)/.38,0,1)**1.4},()=>{st.fly=null;if(f.next.startsWith('dv')){if(!st.place.startsWith('dv')){st.dk=st.place;st.path.push(sv)}arrive(f.next+(f.go2||''));dvShow();settle();return}if(f.next==='hall'){st.path=st.path.slice(0,1);toHall()}else{say(f.next,sv,()=>{st.path.push(sv);arrive(f.next);reveal();settle(true)});return}settle()})}
 function enter(){
  if(busy||st.mode!=='focus')return;
  busy=true;$('foot').classList.add('off');ready.then(()=>go_(),()=>{shown();$('hint').textContent='הטעינה נכשלה. סגרו ופתחו את העמוד שוב.'})}
@@ -837,7 +841,7 @@ function back(){
  if($('links').classList.contains('on'))return links(false);
  if(sayEnd)return sayEnd(true);
  if(busy||!st.path.length)return;if(st.mode==='look')return unlook();if(glide)glide();busy=true;$('foot').classList.add('off');
- cap();$('dv').className='';tween(650,k=>st.flash=k*k,()=>{const b=st.path.pop();if(b.mode==='place')arrive(b.place,b.o);else if(b.mode==='hall')toHall(b.o);else{st.mode='focus';st.fire=ROOT;st.yaw=0;st.pitch=.06;st.zoom=1;anim=null;ui()}settle()})}
+ cap();$('dv').className='';tween(650,k=>st.flash=k*k,()=>{const b=st.path.pop();if(b.mode==='place'){arrive(b.place,b.o);if(b.place.startsWith('dv')){st.dk=b.dk;dvShow()}}else if(b.mode==='hall')toHall(b.o);else{st.mode='focus';st.fire=ROOT;st.yaw=0;st.pitch=.06;st.zoom=1;anim=null;ui()}settle()})}
 
 
 // ---------- מגע ----------
@@ -862,7 +866,7 @@ const up=e=>{if(!pt.delete(e.pointerId))return;pinch=0;
   const{w,r,u}=basis(cur),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const near=(L,wx,wy)=>{let b=null,bd=1;for(const f of L){const v=f.p.map((x,i)=>x-cur.p[i]),z=dot(v,w);if(z<.1)continue;const x=W/2+dot(v,r)*FOV/z*H/2,y=H/2-dot(v,u)*FOV/z*H/2,R=(f.s||f.r)*FOV/z*H/2,k=Math.hypot((x-e.clientX)/Math.max(R*wx,26),(y-e.clientY)/Math.max(R*wy,30));if(k<bd){bd=k;b=f}}return b};
   if(st.mode==='focus'){if(near([ROOT],.85,1.15))enter();return}
-  const q=PL[st.place],lk=st.mode==='look',f=near(q.fires.filter(f=>!f.altar&&!f.verse),.8,1.1);if(f){f.next?into_(f):lk&&f===st.fire?(f.go?GO[f.go].go():f.body?speak(f):dive(f)):look(f);return}
+  const q=PL[st.place],lk=st.mode==='look',f=near(q.fires.filter(f=>!f.altar&&!f.verse),.8,1.1);if(f){f.go?GO[f.go].go():f.next?into_(f):lk&&f===st.fire?(f.body?speak(f):dive(f)):look(f);return}
   if(st.mode==='look')return;
   if(q.door&&near([q.door],1,1)){into_(q.door);return}
   if(q.spots){const o=near(q.spots,1,1);if(o){st.tg=[...o.tg];st.zoom=o.z;st.pitch=o.pi;move(1600)}return}
@@ -901,12 +905,6 @@ function body(f){gl.disable(gl.CULL_FACE);gl.useProgram(pO.p);camU(pO,S.w,S.h);c
  const D=Math.hypot(...f.p.map((v,i)=>v-cur.p[i]))/f.r;gl.uniform1f(u.near,clamp((6.2-D)/3,0,1));gl.drawArrays(gl.TRIANGLES,0,6);gl.enable(gl.CULL_FACE)}
 function words(f){if(!TX.verse||st.say>.98)return;gl.disable(gl.CULL_FACE);gl.useProgram(pX.p);camU(pX,S.w,S.h);const u=pX.u,y=cur.y+(calm?.2:.34*Math.sin(clock*.5)),w=Math.min(4.1,3.9*Math.max(1,W/H*1.1));bind(2,TX.verse);gl.uniform1i(u.X,2);gl.uniform4f(u.P,...f.p,1);gl.uniform2f(u.hs,w,w*.605);gl.uniform1f(u.yaw,y);gl.uniform1f(u.al,(1-(st.say||0))**2);
  for(let i=-1;i<11;i++){gl.uniform1f(u.lay,i<0?-1:i===10?1:0);gl.uniform1f(u.off,i<0?0:-.16+i*.032);gl.drawArrays(gl.TRIANGLES,0,6)}gl.enable(gl.CULL_FACE)}
-// אשים מיוחדות: באחת מפת הארץ, באחת לוגו הערוץ ובאחת הספרים
-function mark(){const put=(pl,x,y,z,o)=>{let b=null,d=1e9;for(const f of PL[pl].fires){if(f.body||f.verse||f.big||f.altar)continue;const e=Math.hypot(f.p[0]-x,f.p[1]-y,f.p[2]-z);if(e<d){d=e;b=f}}Object.assign(b,o)};
- const IL={obj:'il',next:'israel'},YT={obj:'dj',go:'yt',lz:1.25},BK={obj:'bk',go:'bk',lz:1.25};
- put('kotel',-3.7,7.4,7.5,{...IL,s:1.25,p:[-2.5,7.6,7.5]});put('kotel',3.9,9.3,7,{...BK,s:.95,p:[2.3,8.8,7]});put('kotel',-2.4,13.6,6.5,{...YT,s:.95,p:[-1.6,12.9,6.5]});
- put('rin',-1.5,3.75,.7,{...IL,s:.42});
- put('galaxy',-3.4,-1.9,1.6,{...IL,s:.72});put('galaxy',3.5,1.7,1.2,{...YT,s:.62});put('galaxy',4.1,-1.5,-3,{...BK,s:.72})}
 function land(p,s,yaw,al){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.disable(gl.CULL_FACE);gl.depthMask(false);
  if(s===1){gl.useProgram(pT.p);camU(pT,S.w,S.h);gl.bindVertexArray(dust.va);gl.uniform1f(pT.u.pw,.03);gl.uniform4f(pT.u.P,...p,1);gl.uniform4f(pT.u.rot,0,0,0,0);gl.drawArrays(gl.POINTS,0,low?dust.n>>1:dust.n)}
  gl.useProgram(pR.p);camU(pR,S.w,S.h);gl.uniform4f(pR.u.P,...p,s);gl.uniform1f(pR.u.yaw,yaw);gl.uniform1f(pR.u.al,al);gl.uniform1f(pR.u.wd,s===1?1:1.5);gl.bindVertexArray(landVA.va);gl.drawArraysInstanced(gl.TRIANGLES,0,6,landVA.n);gl.bindVertexArray(vao0);gl.depthMask(true);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE)}
